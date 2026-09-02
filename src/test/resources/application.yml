@@ -1,0 +1,45 @@
+spring:
+  application:
+    name: ledgerline-test
+  datasource:
+    hikari:
+      # Deliberately small. Each @TestPropertySource variant gets its own cached Spring
+      # context, and every context holds its own pool against the same Postgres container,
+      # so a large per-pool ceiling multiplied across contexts exhausts the server's
+      # max_connections and the suite fails on connection timeouts rather than on anything
+      # it is actually testing. The concurrency test still fires 20 threads; they queue on
+      # the pool, which is the same race either way.
+      maximum-pool-size: 8
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  kafka:
+    consumer:
+      group-id: ledgerline-consumers
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+    listener:
+      ack-mode: manual_immediate
+
+ledgerline:
+  outbox:
+    relay-fixed-delay-ms: 300
+    batch-size: 50
+    topic: ledgerline.trade-events
+  settlement:
+    auto-run-on-startup: false
+
+logging:
+  level:
+    com.ledgerline: INFO
+    org.testcontainers: WARN

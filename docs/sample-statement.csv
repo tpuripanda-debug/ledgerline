@@ -1,0 +1,4 @@
+trade_ref,instrument,side,quantity,price,settlement_date
+TRD-001,AAPL,BUY,1000,187.25,2026-09-03
+TRD-002,MSFT,SELL,500,412.55,2026-09-03
+TRD-004,TSLA,BUY,300,241.10,2026-09-03
