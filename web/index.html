@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ledgerline | Trade Settlement &amp; Reconciliation</title>
+<meta name="description" content="Live demo: double-entry trade settlement with idempotent capture, a T+1 business calendar, a transactional outbox, and break classification against a counterparty statement." />
+<style>
+  :root {
+    --bg: #0b0e13; --panel: #11161d; --line: #1e2631; --text: #d7dde5; --muted: #7d8896;
+    --accent: #5aa9ff; --good: #3ecf8e; --bad: #ff6b6b; --warn: #f5b74f;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, "Segoe UI", Inter, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--sans); }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 32px 24px 64px; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 20px; }
+  .brand { font: 600 12px var(--mono); letter-spacing: .12em; color: var(--accent); text-transform: uppercase; }
+  h1 { margin: 6px 0 4px; font-size: 26px; font-weight: 650; letter-spacing: -.01em; }
+  .sub { color: var(--muted); max-width: 700px; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .src { font: 12px var(--mono); display: inline-flex; gap: 8px; align-items: center; border: 1px solid var(--line); padding: 8px 12px; border-radius: 6px; color: var(--text); }
+  .src svg { width: 16px; height: 16px; fill: currentColor; }
+  .grid { display: grid; grid-template-columns: 290px 1fr; gap: 20px; align-items: start; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 1000px) { .grid, .two { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 18px; }
+  .stack > * + * { margin-top: 20px; }
+  .panel h2 { margin: 0 0 14px; font: 600 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  label { display: block; font: 12px var(--mono); color: var(--muted); margin: 10px 0 5px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  select, input, textarea { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 7px; font: 13px var(--mono); }
+  textarea { min-height: 130px; resize: vertical; }
+  button { padding: 9px 14px; border-radius: 6px; border: 1px solid var(--accent); background: rgba(90,169,255,.12); color: var(--text); font: 600 12px var(--mono); letter-spacing: .05em; text-transform: uppercase; cursor: pointer; }
+  button.block { width: 100%; margin-top: 14px; }
+  button.ghost { border-color: var(--line); background: transparent; }
+  button.mini { padding: 3px 8px; font-size: 11px; margin-left: 4px; border-color: var(--line); background: transparent; text-transform: none; letter-spacing: 0; }
+  button.mini:hover { border-color: var(--accent); }
+  .check { display: flex; gap: 8px; align-items: flex-start; font: 12px var(--mono); color: var(--text); margin: 10px 0 0; cursor: pointer; }
+  .check input { width: auto; margin-top: 2px; }
+  .check span { color: var(--muted); display: block; }
+  table { width: 100%; border-collapse: collapse; font: 13px var(--mono); }
+  th { text-align: left; color: var(--muted); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.acts { text-align: right; white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+  .st { font-size: 11px; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--line); }
+  .st.SETTLED { color: var(--good); border-color: rgba(62,207,142,.4); }
+  .st.AFFIRMED, .st.SETTLING { color: var(--accent); border-color: rgba(90,169,255,.4); }
+  .st.FAILED, .st.CANCELLED { color: var(--bad); border-color: rgba(255,107,107,.4); }
+  .bt { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,.05); }
+  .sev.HIGH { color: var(--bad); } .sev.MEDIUM { color: var(--warn); } .sev.LOW { color: var(--muted); }
+  .muted { color: var(--muted); } .small { font-size: 12px; }
+  .good { color: var(--good); } .bad { color: var(--bad); } .warn { color: var(--warn); }
+  #tb { font: 12px var(--mono); margin-top: 12px; color: var(--muted); }
+  .je { border-bottom: 1px solid var(--line); padding: 8px 0; font: 12px var(--mono); }
+  .je b { font-weight: 600; }
+  .pl { display: flex; justify-content: space-between; color: var(--muted); padding-left: 10px; }
+  #journal { max-height: 340px; overflow: auto; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+  .kpi { border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
+  .kpi .k { font: 10px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .kpi .v { font: 600 18px var(--mono); margin-top: 2px; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  #ob-note { font: 12px var(--mono); color: var(--muted); margin: 10px 0; }
+  #log { font: 12px var(--mono); max-height: 220px; overflow: auto; }
+  .ev { padding: 4px 0; border-bottom: 1px solid var(--line); }
+  .ev.err { color: var(--bad); } .ev.ok { color: var(--good); } .ev.info { color: var(--muted); }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); padding-top: 16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="brand">Ledgerline</div>
+      <h1>Trade Settlement &amp; Reconciliation Service</h1>
+      <div class="sub">A double-entry ledger over the T+1 settlement lifecycle: idempotent trade capture, a transactional outbox with consumer-side deduplication, and a reconciliation engine that classifies every break. The service is Java 21 and Spring Boot on PostgreSQL and Kafka; this page runs a TypeScript port of its domain logic with in-memory storage, so you can poke at it directly.</div>
+    </div>
+    <a class="src" href="https://github.com/tpuripanda-debug/ledgerline" target="_blank" rel="noopener">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      View source
+    </a>
+  </header>
+
+  <div class="grid">
+    <div class="stack">
+      <div class="panel">
+        <h2>Capture a trade</h2>
+        <div class="row2">
+          <div><label>Idempotency key</label><input id="c-key" value="key-006" /></div>
+          <div><label>Trade ref</label><input id="c-ref" value="TRD-006" /></div>
+        </div>
+        <div class="row2">
+          <div><label>Counterparty</label><input id="c-cp" value="GSCO" /></div>
+          <div><label>Instrument</label><input id="c-ins" value="AMZN" /></div>
+        </div>
+        <div class="row2">
+          <div><label>Side</label><select id="c-side"><option>BUY</option><option selected>SELL</option></select></div>
+          <div><label>Trade date</label><input id="c-date" type="date" value="2026-09-02" /></div>
+        </div>
+        <div class="row2">
+          <div><label>Quantity</label><input id="c-qty" type="number" value="150" /></div>
+          <div><label>Price</label><input id="c-px" type="number" step="0.01" value="178.40" /></div>
+        </div>
+        <button id="c-submit" class="block">Capture</button>
+        <button id="c-replay" class="block ghost">Replay last message 5 times</button>
+      </div>
+      <div class="panel">
+        <h2>Inject a failure</h2>
+        <label class="check"><input type="checkbox" id="f-capture" /><div>Crash capture after postings<span>The trade, postings and outbox row roll back together.</span></div></label>
+        <label class="check"><input type="checkbox" id="f-relay" /><div>Crash relay after send, before mark<span>The rows get sent again; the consumer must skip the copies.</span></div></label>
+      </div>
+      <div class="panel">
+        <h2>Activity</h2>
+        <div id="log"></div>
+      </div>
+    </div>
+
+    <div class="stack">
+      <div class="panel">
+        <h2>Trades <span class="btns"><input id="s-date" type="date" value="2026-09-03" style="width:150px" /><button id="s-run">Run settlement</button><button id="reset" class="ghost">Reset</button></span></h2>
+        <div class="scroll"><table>
+          <thead><tr><th>Id</th><th>Ref</th><th>Trade</th><th>Price</th><th>Notional</th><th>Settles</th><th>Status</th><th></th></tr></thead>
+          <tbody id="trades"></tbody>
+        </table></div>
+        <div class="muted small" style="margin-top:8px">Settlement date is the next business day after the trade date: weekends and the 2026 holiday table are skipped (a Friday 2026-09-04 trade settles Tuesday 2026-09-08, after Labor Day).</div>
+      </div>
+
+      <div class="two">
+        <div class="panel">
+          <h2>Ledger</h2>
+          <table><thead><tr><th>Account</th><th>Type</th><th>Balance</th><th>Ver</th></tr></thead><tbody id="accounts"></tbody></table>
+          <div id="tb"></div>
+        </div>
+        <div class="panel">
+          <h2>Journal entries (latest first)</h2>
+          <div id="journal"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Transactional outbox <span class="btns"><button id="o-relay">Run relay</button><button id="o-consume" class="ghost">Run consumer</button></span></h2>
+        <div class="kpis" id="ob-stats"></div>
+        <div id="ob-note"></div>
+        <table><thead><tr><th>Event</th><th>Type</th><th>Trade</th><th>State</th></tr></thead><tbody id="outbox"></tbody></table>
+      </div>
+
+      <div class="panel">
+        <h2>Reconciliation</h2>
+        <div class="row2">
+          <div><label>Counterparty</label><input id="r-cp" value="GSCO" /></div>
+          <div style="display:flex;gap:8px;align-items:end"><button id="r-run" style="flex:1">Reconcile statement</button><button id="r-reset" class="ghost">Sample</button></div>
+        </div>
+        <label>Counterparty statement (CSV, editable)</label>
+        <textarea id="r-csv" spellcheck="false"></textarea>
+        <h2 style="margin-top:18px">Exception queue</h2>
+        <div class="scroll"><table><thead><tr><th>Ref</th><th>Break</th><th>Severity</th><th>Detail</th></tr></thead><tbody id="breaks"></tbody></table></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>Source, design notes and the Testcontainers integration tests: <a href="https://github.com/tpuripanda-debug/ledgerline">github.com/tpuripanda-debug/ledgerline</a>. The browser port lives in <code>web/</code>, with its tests in <code>web/test/</code>.</footer>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

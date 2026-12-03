@@ -11,3 +11,7 @@ dist/
 build/
 *.pyc
 .env
+web/node_modules/
+web/dist/
+web/.test/
+.vercel
