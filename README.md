@@ -1,5 +1,7 @@
 # Ledgerline
 
+**Live demo:** https://tpuripanda-ledgerline.vercel.app runs a TypeScript port of the domain logic (capture, T+1 calendar, double-entry postings, outbox relay and dedup, reconciliation) with in-memory storage instead of PostgreSQL and Kafka. Tests mirroring the Java suite are in `web/test/`.
+
 A trade settlement and reconciliation service: a double-entry ledger, a T+1 settlement
 lifecycle, a transactional outbox over Kafka, and a reconciliation engine that diffs the
 firm's books against counterparty statements and classifies every break by cause.
